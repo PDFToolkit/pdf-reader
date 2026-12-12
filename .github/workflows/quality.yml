@@ -10,7 +10,8 @@ permissions:
 jobs:
   php:
     name: PHP ${{ matrix.php }}
-    runs-on: ubuntu-latest
+    # Keep the qualified native image filters: Ghostscript 10.06.0 on newer images removes JPXDecode and JBIG2Decode.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:

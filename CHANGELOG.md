@@ -9,6 +9,7 @@ English | [Français](CHANGELOG.fr.md)
 - Accept JPEG Adobe APP14 segments that carry application bytes after their twelve defined bytes when an image is inspected for the native engine. Such images, written by image editors for progressive files, were rejected as malformed whenever Ghostscript was available, without a PHP fallback. The transform is still read from its defined position; a segment too short to hold it remains malformed.
 - Require `pdftoolkit/pdf-codecs:^0.1.2` for development checks, so that the optional PHP engine accepts the same segments. Add the independently encoded fixture to the live Pillow/libjpeg and Poppler comparisons of both engines, which now also assert the engine that decoded each file. Public APIs and limits are unchanged.
 - Update the development-only `symfony/filesystem` lock to 7.4.26 to address [GHSA-6prc-h956-hxjq](https://github.com/symfony/symfony/security/advisories/GHSA-6prc-h956-hxjq). Only the formatter requires it; production code is unaffected.
+- Pin the quality workflow to the qualified Ubuntu 24.04 image. Ghostscript 10.06.0, installed by newer images, no longer exposes the `JPXDecode` and `JBIG2Decode` PostScript filters that the native checks require. Library selection and limits are unchanged.
 
 ## 0.8.1 — 2026-11-02
 

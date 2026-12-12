@@ -9,6 +9,7 @@
 - Accepter, lors de l’inspection d’une image pour le moteur natif, les segments JPEG Adobe APP14 qui portent des octets d’application après leurs douze octets définis. Ces images, écrites par des éditeurs d’images pour les fichiers progressifs, étaient rejetées comme malformées dès que Ghostscript était disponible, sans repli PHP. La transformation reste lue à sa position définie ; un segment trop court pour la contenir reste malformé.
 - Exiger `pdftoolkit/pdf-codecs:^0.1.2` pour les contrôles de développement, afin que le moteur PHP optionnel accepte les mêmes segments. Ajouter le fichier encodé indépendamment aux comparaisons réelles Pillow/libjpeg et Poppler des deux moteurs, qui vérifient désormais aussi le moteur ayant décodé chaque fichier. Les API publiques et les limites sont inchangées.
 - Mettre à jour la dépendance de développement verrouillée `symfony/filesystem` vers 7.4.26 pour corriger [GHSA-6prc-h956-hxjq](https://github.com/symfony/symfony/security/advisories/GHSA-6prc-h956-hxjq). Seul l’outil de formatage la requiert ; le code de production n’est pas concerné.
+- Épingler le flux de qualité sur l’image Ubuntu 24.04 qualifiée. Ghostscript 10.06.0, installé par les images plus récentes, n’expose plus les filtres PostScript `JPXDecode` et `JBIG2Decode` qu’exigent les contrôles natifs. La sélection et les limites de la bibliothèque sont inchangées.
 
 ## 0.8.1 — 2026-11-02
 
