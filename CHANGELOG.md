@@ -4,6 +4,12 @@ English | [Français](CHANGELOG.fr.md)
 
 ## Unreleased
 
+## 0.8.2 - 2026-12-12
+
+- Accept JPEG Adobe APP14 segments that carry application bytes after their twelve defined bytes when an image is inspected for the native engine. Such images, written by image editors for progressive files, were rejected as malformed whenever Ghostscript was available, without a PHP fallback. The transform is still read from its defined position; a segment too short to hold it remains malformed.
+- Require `pdftoolkit/pdf-codecs:^0.1.2` for development checks, so that the optional PHP engine accepts the same segments. Add the independently encoded fixture to the live Pillow/libjpeg and Poppler comparisons of both engines, which now also assert the engine that decoded each file. Public APIs and limits are unchanged.
+- Update the development-only `symfony/filesystem` lock to 7.4.26 to address [GHSA-6prc-h956-hxjq](https://github.com/symfony/symfony/security/advisories/GHSA-6prc-h956-hxjq). Only the formatter requires it; production code is unaffected.
+
 ## 0.8.1 — 2026-11-02
 
 - Use the canonical Composer package `pdftoolkit/pdf:^0.12.2` and migrated stable dependencies. Keep existing PHP namespaces, APIs and behavior.
