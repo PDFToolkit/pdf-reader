@@ -122,7 +122,8 @@ class ImageCodecOracle:
         live = []
         with tempfile.TemporaryDirectory(prefix='image-codecs-', dir=ROOT/'_build') as temporary:
             directory = Path(temporary)
-            for name in ('rgb.jpg','cmyk-progressive.jpg'):
+            # The last file carries application bytes after APP14's transform; both engines must honour its RGB coding.
+            for name in ('rgb.jpg','cmyk-progressive.jpg','rgb-adobe-extended.jpg'):
                 source = FIXTURES/name
                 with Image.open(source) as image:
                     expected = image.tobytes()
@@ -132,6 +133,8 @@ class ImageCodecOracle:
                 if mode == 'CMYK': expected = bytes(255-v for v in expected)
                 for backend in ('auto','php'):
                     actual = decoded[backend][name]; assert 'error' not in actual, actual
+                    expected_backend = 'ghostscript' if backend == 'auto' and self.args.require_native else ('php' if backend == 'php' else actual['backend'])
+                    assert actual['backend'] == expected_backend, (name,backend,actual['backend'])
                     planes = [base64.b64decode(p['bytes']) for p in actual['components']]
                     count = len(planes); pixels = bytes(planes[c][i] for i in range(actual['width']*actual['height']) for c in range(count))
                     assert len(pixels) == len(expected)
@@ -144,7 +147,7 @@ class ImageCodecOracle:
                     a=self.extract(encoded,encoded.with_suffix('')); b=self.extract(plain,plain.with_suffix(''))
                     delta=max(abs(x-y) for left,right in zip(a,b,strict=True) for x,y in zip(left,right,strict=True))
                     assert delta <= 3, (name,backend,'Poppler',delta)
-                    live.append({'file':name,'backend':backend,'libjpegMaxDifference':maximum,'popplerMaxDifference':delta,'qpdf':True})
+                    live.append({'file':name,'backend':backend,'engine':actual['backend'],'libjpegMaxDifference':maximum,'popplerMaxDifference':delta,'qpdf':True})
             evidence = json.loads((FIXTURES/'globals-pdf.json').read_text())
             for name, sha in evidence['files'].items():
                 path=FIXTURES/name; assert hashlib.sha256(path.read_bytes()).hexdigest()==sha

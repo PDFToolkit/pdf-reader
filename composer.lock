@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "3d5a7d1e150719ec621963c0aeff1859",
+    "content-hash": "f3de6b424147d5225f9f26e2be2c8cfc",
     "packages": [
         {
             "name": "pdftoolkit/pdf",
@@ -772,16 +772,16 @@
         },
         {
             "name": "pdftoolkit/pdf-codecs",
-            "version": "v0.1.0",
+            "version": "v0.1.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/PDFToolkit/pdf-codecs.git",
-                "reference": "1f82ae19d6dd874c574a5601d37f3ac63e0d4170"
+                "reference": "d2b504707310469ea5f645543b7f74f2490e3bb3"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/PDFToolkit/pdf-codecs/zipball/1f82ae19d6dd874c574a5601d37f3ac63e0d4170",
-                "reference": "1f82ae19d6dd874c574a5601d37f3ac63e0d4170",
+                "url": "https://api.github.com/repos/PDFToolkit/pdf-codecs/zipball/d2b504707310469ea5f645543b7f74f2490e3bb3",
+                "reference": "d2b504707310469ea5f645543b7f74f2490e3bb3",
                 "shasum": ""
             },
             "require": {
@@ -821,7 +821,7 @@
                 "issues": "https://github.com/PDFToolkit/pdf-codecs/issues",
                 "source": "https://github.com/PDFToolkit/pdf-codecs"
             },
-            "time": "2026-10-28T20:15:16+00:00"
+            "time": "2026-12-12T00:22:03+00:00"
         },
         {
             "name": "phar-io/manifest",

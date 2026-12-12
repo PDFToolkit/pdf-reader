@@ -14,6 +14,7 @@ use PDF\Reading\ImageCodecs\CodecUnavailable;
 use PDF\Reading\ImageCodecs\GhostscriptDecoder;
 use PDF\Reading\ImageCodecs\ImageLimits;
 use PDF\Reading\ImageCodecs\Jbig2Header;
+use PDF\Reading\ImageCodecs\JpegHeader;
 use PDF\Reading\ImageCodecs\JpxHeader;
 use PDF\Reading\ImageCodecs\NativeProcess;
 use PDF\Reading\ImageCodecs\NativeTools;
@@ -196,6 +197,59 @@ final class ImageProfileTest extends TestCase
         self::assertEquals($raw, $decoder->decode($request($marked, 1))->components);
     }
 
+    public function testApplicationBytesAfterTheAdobeTransformKeepItsNativeMeaning(): void
+    {
+        [$extended, $standard, $unmarked] = $this->adobeVariants();
+        $request = static fn (string $bytes, ?int $transform = null) => new CodecRequest('DCTDecode', $bytes, 65536, 65536, 32, colorTransform: $transform);
+        $header = new JpegHeader();
+        // The opposite request parameter proves that the extended segment, not a default, selects the transform.
+        foreach ([null, 0, 1] as $parameter) {
+            foreach ([$extended, $standard] as $bytes) {
+                $description = $header->read($request($bytes, $parameter));
+                self::assertSame([17, 13, 3, 0, 'Unknown'], [$description->width, $description->height, $description->components, $description->colorTransform, $description->color->space]);
+            }
+        }
+        self::assertSame([1, 'RGB'], [$header->read($request($unmarked))->colorTransform, $header->read($request($unmarked))->color->space]);
+        $offset = (int) strpos($extended, 'Adobe');
+        $segment = static fn (string $body) => "\xff\xee" . pack('n', strlen($body) + 2) . $body;
+        $malformed = [
+            'without its transform byte' => substr($unmarked, 0, 2) . $segment(substr($extended, $offset, 11)) . substr($unmarked, 2),
+            'conflicting' => substr($extended, 0, 2) . $segment('Adobe' . pack('nnnC', 100, 0, 0, 1) . 'extension') . substr($extended, 2),
+        ];
+        foreach ($malformed as $name => $bytes) {
+            try {
+                $header->read($request($bytes));
+                self::fail('An Adobe segment ' . $name . ' must remain malformed.');
+            } catch (ParseException $error) {
+                self::assertSame('Invalid or conflicting JPEG Adobe transform.', $error->getMessage());
+            }
+        }
+    }
+
+    public function testBothEnginesHonourAnExtendedAdobeSegment(): void
+    {
+        [$extended, $standard, $unmarked] = $this->adobeVariants();
+        $request = static fn (string $bytes) => new CodecRequest('DCTDecode', $bytes, 65536, 65536, 32, colorTransform: 1);
+        $engines = [];
+        if (class_exists(\PDFToolkit\Codecs\PhpDecoder::class)) {
+            $engines['php'] = new PhpDecoder();
+        }
+        try {
+            NativeTools::discover();
+            $engines['ghostscript'] = new GhostscriptDecoder();
+        } catch (CodecUnavailable) {
+        }
+        if ($engines === []) {
+            self::markTestSkipped('Ghostscript with prlimit or the optional pdf-codecs package is required.');
+        }
+        foreach ($engines as $backend => $decoder) {
+            $image = $decoder->decode($request($extended));
+            self::assertSame([17, 13, 3, $backend, 'Unknown'], [$image->width, $image->height, count($image->components), $image->backend, $image->color->space]);
+            self::assertEquals($decoder->decode($request($standard))->components, $image->components, $backend);
+            self::assertNotEquals($decoder->decode($request($unmarked))->components, $image->components, $backend . ' must not fall back to the YCbCr default.');
+        }
+    }
+
     public function testJbig2InspectionAccountsForItsSegmentIndexBeforeStartingNativeCode(): void
     {
         $globals = '';
@@ -246,6 +300,21 @@ final class ImageProfileTest extends TestCase
         $request = new CodecRequest('DCTDecode', '', 1024, 1024, 8, new ImageLimits(nativeMemoryBytes: 1048576));
         $this->expectException(CodecLimit::class);
         (new NativeProcess($tools))->run('quit', '', $request, 1024);
+    }
+
+    /**
+     * The committed file, the same image with the twelve defined APP14 bytes only, and without any APP14 segment.
+     *
+     * @return array{string, string, string}
+     */
+    private function adobeVariants(): array
+    {
+        $extended = (string) file_get_contents(__DIR__ . '/Fixtures/rgb-adobe-extended.jpg');
+        $offset = (int) strpos($extended, 'Adobe');
+        self::assertSame("\xff\xee\x00\x26", substr($extended, $offset - 4, 4), 'The fixture carries 24 application bytes after the transform.');
+        $before = substr($extended, 0, $offset - 4);
+        $after = substr($extended, $offset + 36);
+        return [$extended, $before . "\xff\xee\x00\x0e" . substr($extended, $offset, 12) . $after, $before . $after];
     }
 
     private function request(array $case): CodecRequest

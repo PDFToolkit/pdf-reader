@@ -90,7 +90,8 @@ final readonly class JpegHeader
                     throw new CodecLimit('JPEG metadata exceeds its byte limit.');
                 }
                 if ($marker === 0xee && str_starts_with($body, 'Adobe')) {
-                    if ($length !== 12 || ord($body[11]) > 2 || ($adobe !== null && $adobe !== ord($body[11]))) {
+                    // Encoders append application bytes after the transform; only a segment too short to hold it is invalid.
+                    if ($length < 12 || ord($body[11]) > 2 || ($adobe !== null && $adobe !== ord($body[11]))) {
                         throw new ParseException('Invalid or conflicting JPEG Adobe transform.');
                     }
                     $adobe = ord($body[11]);

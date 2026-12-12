@@ -471,6 +471,7 @@
     "rgb.jpg": "b8890b5423ac3e5f5deaeec0bb48791d25247767a69798f5066b796b8f77d2a3",
     "cmyk-progressive.jpg": "83b1835523353755f12975f2923594106d260905a65229844aeeb90cabaa685d",
     "rgb-component-identifiers.jpg": "18ed69ee362431f5618d4b2130576a49cf761481fcb3a8d76ae10aa8b7739905",
+    "rgb-adobe-extended.jpg": "b610cd8f8fa11b8b10b5b8176d38fde37be19740ceb576e738a293bebdf79308",
     "globals.pdf": "4ef02dd431768158d758e8c8bd020d9c245bf07d352ba8f11bf18574e639a8df",
     "globals-encrypted.pdf": "9cc93d03ddd6a67993cfcb86faf1a51a12d35fc5ba661013355ecda0a3840d71",
     "globals-pdf.json": "b211627607a4d826067e62154a902ecbe25286d14afd7b3d31c4c2a568ce9e8e"

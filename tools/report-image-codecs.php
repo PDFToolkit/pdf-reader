@@ -56,7 +56,7 @@ final readonly class ImageCodecReport
         }
         $directory = dirname(__DIR__) . '/tests/ImageCodecs/Fixtures/';
         $cases = json_decode(file_get_contents($directory . 'manifest.json'), true, flags: JSON_THROW_ON_ERROR)['cases'];
-        foreach (['rgb.jpg', 'cmyk-progressive.jpg'] as $file) {
+        foreach (['rgb.jpg', 'cmyk-progressive.jpg', 'rgb-adobe-extended.jpg'] as $file) {
             $cases[] = ['file' => $file, 'filter' => 'DCTDecode'];
         }
         $report = [];
