@@ -9,13 +9,18 @@ permissions:
 
 jobs:
   php:
-    name: PHP ${{ matrix.php }}
-    # Keep the qualified native image filters: Ghostscript 10.06.0 on newer images removes JPXDecode and JBIG2Decode.
-    runs-on: ubuntu-24.04
+    name: PHP ${{ matrix.php }}${{ matrix.image != 'ubuntu-24.04' && format(' ({0})', matrix.image) || '' }}
+    runs-on: ${{ matrix.image }}
     strategy:
       fail-fast: false
       matrix:
         php: ['8.3', '8.4', '8.5']
+        # Ghostscript 10.02.1 exposes the JPXDecode and JBIG2Decode filters that the native checks require.
+        image: ['ubuntu-24.04']
+        include:
+          # Ghostscript 10.06.0 removed those PostScript filters: qualify the PHP fallback of JPX and JBIG2.
+          - php: '8.5'
+            image: ubuntu-26.04
     steps:
       - uses: actions/checkout@v6
       - uses: shivammathur/setup-php@v2
@@ -51,7 +56,7 @@ jobs:
           mkdir -p _build/fax
           python tools/validate_fax.py --report _build/fax/report.json
       - name: Validate native-first and optional PHP image decoding
-        run: python tools/validate_image_codecs.py --require-native --report _build/image-codecs-validation.json
+        run: python tools/validate_image_codecs.py --require-native ${{ matrix.image == 'ubuntu-24.04' && 'DCTDecode,JPXDecode,JBIG2Decode' || 'DCTDecode' }} --report _build/image-codecs-validation.json
       - name: Compare standard Identity crypt streams with qpdf
         run: python tools/validate_identity_filters.py
       - name: Compare explicit external stream data with independent codecs
@@ -82,7 +87,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: reader-validation-php-${{ matrix.php }}
+          name: reader-validation-php-${{ matrix.php }}${{ matrix.image != 'ubuntu-24.04' && format('-{0}', matrix.image) || '' }}
           path: |
             _build/image-codecs-validation.json
             _build/fax/report.json

@@ -6,6 +6,7 @@
 
 - Documenter que Ghostscript 10.06.0 et les versions suivantes n’exposent plus de filtre PostScript `JPXDecode` ni `JBIG2Decode` : l’amont a retiré leur interface PostScript sans le mentionner dans ses notes de version. L’adaptateur natif signale déjà l’absence du filtre avant de lire l’image ; la sélection automatique décode donc toute image JPEG 2000 et JBIG2 avec le moteur PHP facultatif ; les fixtures de qualification donnent des plans identiques avec l’un ou l’autre moteur. Sans `pdftoolkit/pdf-codecs`, ces images lèvent `CodecUnavailable` avec sa commande d’installation. Le JPEG passe toujours par Ghostscript. Le code et les limites de la bibliothèque sont inchangés.
 - Faire suivre aux tests natifs et à l’oracle des codecs d’image les filtres qu’expose le Ghostscript installé, énumérés indépendamment du contrôle de l’adaptateur. `--require-native` accepte désormais l’ensemble exact des filtres d’image natifs exigés : un contrôle sur Ghostscript 10.06.0 qualifie ainsi le repli PHP de chaque profil JPEG 2000 et JBIG2, tandis que l’option seule exige toujours les trois filtres.
+- Exécuter aussi les contrôles de qualité sur Ubuntu 26.04 avec PHP 8.5 et son Ghostscript 10.06.0. Ce job n’exige que le décodage JPEG natif et vérifie le repli PHP de chaque profil JPEG 2000 et JBIG2, tandis que les jobs Ubuntu 24.04 exigent toujours les trois filtres natifs.
 
 ## 0.8.2 - 2026-12-12
 
