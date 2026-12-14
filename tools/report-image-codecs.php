@@ -31,8 +31,14 @@ final readonly class ImageCodecReport
                     throw new RuntimeException('Native version probe returned an invalid revision.');
                 }
                 $number = (int) $revision;
+                // Enumerated rather than probed with the decoder's own resourcestatus guard.
+                $filters = explode("\n", trim((new NativeProcess($tools))->run('(*) { = } 128 string /Filter resourceforall quit', '', $request, 65536)));
+                if (!in_array('DCTDecode', $filters, true)) {
+                    throw new RuntimeException('Native filter enumeration did not list the standard DCTDecode filter.');
+                }
                 $report['native'] = ['available' => true, 'ghostscript' => $tools->ghostscript, 'prlimit' => $tools->prlimit,
-                    'revision' => $number, 'version' => intdiv($number, 1000) . '.' . sprintf('%02d', intdiv($number % 1000, 10)) . '.' . ($number % 10)];
+                    'revision' => $number, 'version' => intdiv($number, 1000) . '.' . sprintf('%02d', intdiv($number % 1000, 10)) . '.' . ($number % 10),
+                    'imageFilters' => array_values(array_intersect(['DCTDecode', 'JBIG2Decode', 'JPXDecode'], $filters))];
             } catch (Throwable $error) {
                 $report['native'] = ['available' => false, 'error' => $error::class, 'message' => $error->getMessage()];
             }

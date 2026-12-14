@@ -13,6 +13,8 @@ from pypdf.generic import DecodedStreamObject, EncodedStreamObject, DictionaryOb
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / 'tests/ImageCodecs/Fixtures'
+IMAGE_FILTERS = ('DCTDecode', 'JPXDecode', 'JBIG2Decode')
+MISSING_NATIVE_CAPABILITY = 'The installed Ghostscript lacks the required image filter or revision for this profile.'
 
 class ImageCodecOracle:
     def __init__(self, args):
@@ -95,7 +97,14 @@ class ImageCodecOracle:
     def run(self):
         environment=self.decode('environment')
         assert environment['phpCodecsAvailable'], environment
-        if self.args.require_native: assert environment['native']['available'], environment
+        native_environment = environment['native']
+        filters = set(native_environment.get('imageFilters', [])) if native_environment['available'] else set()
+        required = None if self.args.require_native is None else set(self.args.require_native.split(','))
+        if required is not None:
+            assert required <= set(IMAGE_FILTERS), ('unknown image filters', sorted(required - set(IMAGE_FILTERS)))
+            assert native_environment['available'], environment
+            # An exact set: a job qualified for native JPX/JBIG2 must not silently fall back to PHP, nor the reverse.
+            assert filters == required, ('native image filters', sorted(filters), 'required', sorted(required))
         manifest = json.loads((FIXTURES/'manifest.json').read_text())
         for name, sha in manifest['auxiliaryFiles'].items():
             assert hashlib.sha256((FIXTURES/name).read_bytes()).hexdigest() == sha
@@ -109,12 +118,15 @@ class ImageCodecOracle:
             for metadata in ('color','channelDefinitions','chromaKey'):
                 assert decoded['auto'][case['file']][metadata] == decoded['php'][case['file']][metadata], (case['file'],metadata)
             native = decoded['native'][case['file']]
-            native_qualified = case['native'] and environment['native']['available'] and environment['native'].get('revision', 0) >= case.get('nativeMinimumRevision', 0)
-            if native_qualified and self.args.require_native:
+            native_qualified = case['native'] and case['filter'] in filters and native_environment.get('revision', 0) >= case.get('nativeMinimumRevision', 0)
+            if native_qualified and required is not None:
                 self.check(case, native)
                 assert decoded['auto'][case['file']]['backend'] == 'ghostscript'
             elif not native_qualified:
                 assert native.get('error') == 'PDF\\Reading\\ImageCodecs\\CodecUnavailable', native
+                if case['native'] and native_environment['available']:
+                    # A missing filter or revision is reported before any image byte is read, never as damage.
+                    assert native['message'] == MISSING_NATIVE_CAPABILITY, native
                 assert decoded['auto'][case['file']]['backend'] == 'php'
             checks.append({'file':case['file'],'sha256':case['sha256'],'backend':decoded['auto'][case['file']]['backend'],
                            'planes':'exact','nativeProfile':case['native'],'nativeQualified':native_qualified,'nativeMinimumRevision':case.get('nativeMinimumRevision',0),'evidence':case.get('oracle','Explicit JBIG2 bitmap and external corpus qualification')})
@@ -133,7 +145,7 @@ class ImageCodecOracle:
                 if mode == 'CMYK': expected = bytes(255-v for v in expected)
                 for backend in ('auto','php'):
                     actual = decoded[backend][name]; assert 'error' not in actual, actual
-                    expected_backend = 'ghostscript' if backend == 'auto' and self.args.require_native else ('php' if backend == 'php' else actual['backend'])
+                    expected_backend = ('ghostscript' if 'DCTDecode' in required else 'php') if backend == 'auto' and required is not None else ('php' if backend == 'php' else actual['backend'])
                     assert actual['backend'] == expected_backend, (name,backend,actual['backend'])
                     planes = [base64.b64decode(p['bytes']) for p in actual['components']]
                     count = len(planes); pixels = bytes(planes[c][i] for i in range(actual['width']*actual['height']) for c in range(count))
@@ -165,16 +177,20 @@ class ImageCodecOracle:
                     expected=self.samples(actual['components'][0])
                     assert pixels == [(v*255, v*255, v*255) for v in expected], (name,backend,'Poppler globals')
                     live.append({'file':name,'backend':backend,'pypdfDecryptionAndGlobals':True,'qpdf':True,'exactSamples':True,'popplerExact':True})
-        return {'status':'pass','profileCases':len(checks),'nativeRequired':self.args.require_native,'environment':environment,'checks':checks,'liveChecks':live,
+        return {'status':'pass','profileCases':len(checks),'nativeRequired':required is not None,'requiredNativeFilters':None if required is None else sorted(required),
+                'nativeImageFilters':sorted(filters),'environment':environment,'checks':checks,'liveChecks':live,
                 'versions':{'Pillow':Image.__version__,'libjpeg':features.version_codec('jpg'),'Poppler':self.run_command([self.args.pdfimages,'-v']).stderr.splitlines()[0],
                             'qpdf':self.run_command([self.args.qpdf,'--version']).stdout.splitlines()[0]},
-                'limits':['Finite corpus, not a universal conformance claim.','JPEG full-resolution samples use explicit IDCT/colour rounding tolerances.','JPEG 2000 reference planes were generated independently by OpenJPEG; high-precision/metadata vectors retain their declared evidence category.','JBIG2 unsupported native profiles are checked against explicit independent or normative bitmaps; this does not validate libjbig2dec for those profiles.']}
+                'limits':['Finite corpus, not a universal conformance claim.','JPEG full-resolution samples use explicit IDCT/colour rounding tolerances.','JPEG 2000 reference planes were generated independently by OpenJPEG; high-precision/metadata vectors retain their declared evidence category.','JBIG2 unsupported native profiles are checked against explicit independent or normative bitmaps; this does not validate libjbig2dec for those profiles.',
+                           'Ghostscript 10.06.0 and later expose no PostScript JPXDecode or JBIG2Decode filter; with such a release those profiles are qualified through the PHP engine only.']}
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--php',default='php'); parser.add_argument('--bootstrap',type=Path)
     parser.add_argument('--qpdf',default='qpdf'); parser.add_argument('--pdfimages',default='pdfimages')
-    parser.add_argument('--require-native',action='store_true'); parser.add_argument('--report',type=Path,required=True)
+    parser.add_argument('--require-native',nargs='?',const=','.join(IMAGE_FILTERS),metavar='FILTERS',
+                        help='require Ghostscript exposing exactly these comma-separated image filters (default: all three); the others must fall back to PHP')
+    parser.add_argument('--report',type=Path,required=True)
     args=parser.parse_args()
     try: report=ImageCodecOracle(args).run()
     except Exception as error:

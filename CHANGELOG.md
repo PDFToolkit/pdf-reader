@@ -5,6 +5,7 @@ English | [Français](CHANGELOG.fr.md)
 ## Unreleased
 
 - Document that Ghostscript 10.06.0 and later expose no PostScript `JPXDecode` or `JBIG2Decode` filter: upstream removed their PostScript interface without mentioning it in the release notes. The native adapter already reports the missing filter before reading the image, so automatic selection decodes every JPEG 2000 and JBIG2 image with the optional PHP engine; the qualification fixtures decode to identical planes through either engine. Without `pdftoolkit/pdf-codecs`, these images raise `CodecUnavailable` with its installation command. JPEG still uses Ghostscript. Library code and limits are unchanged.
+- Make the native tests and the image codec oracle follow the filters that the installed Ghostscript exposes, listed independently of the adapter's check. `--require-native` now accepts the exact set of required native image filters: a check on Ghostscript 10.06.0 thereby qualifies the PHP fallback of every JPEG 2000 and JBIG2 profile, while the option alone still requires all three filters.
 
 ## 0.8.2 - 2026-12-12
 

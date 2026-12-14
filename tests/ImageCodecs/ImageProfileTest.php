@@ -27,10 +27,21 @@ use PHPUnit\Framework\TestCase;
 
 final class ImageProfileTest extends TestCase
 {
+    private const MISSING_NATIVE_CAPABILITY = 'The installed Ghostscript lacks the required image filter or revision for this profile.';
+
     public static function cases(): iterable
     {
         foreach (json_decode(file_get_contents(__DIR__ . '/Fixtures/manifest.json'), true, flags: JSON_THROW_ON_ERROR)['cases'] as $case) {
             yield $case['file'] => [$case];
+        }
+    }
+
+    public static function nativeCases(): iterable
+    {
+        foreach (self::cases() as $file => [$case]) {
+            if ($case['native']) {
+                yield $file => [$case];
+            }
         }
     }
 
@@ -128,12 +139,38 @@ final class ImageProfileTest extends TestCase
         } catch (CodecUnavailable) {
             self::markTestSkipped('Ghostscript and prlimit required.');
         }
-        $revision = (int) trim((new NativeProcess($tools))->run('revision == quit', '', $request, 1024));
-        if ($revision < $description->minimumGhostscriptRevision) {
+        $installed = $this->installedNative($tools);
+        // Releases before 10.03.0 lack EOF completion; 10.06.0 removed the PostScript JBIG2Decode filter.
+        if ($installed['revision'] < $description->minimumGhostscriptRevision || !in_array('JBIG2Decode', $installed['filters'], true)) {
             $this->expectException(CodecUnavailable::class);
+            $this->expectExceptionMessage(self::MISSING_NATIVE_CAPABILITY);
         }
         $image = (new GhostscriptDecoder($tools))->decode($request);
         self::assertSame('6a4875ddaceaa91fb3369f0f6d962f77442daf1b1d97733457d12bcabdf79441', hash('sha256', $image->components[0]->bytes));
+    }
+
+    #[DataProvider('nativeCases')]
+    public function testInstalledNativeFiltersSelectTheEngineWithoutChangingPlanes(array $case): void
+    {
+        $this->phpAvailable();
+        try {
+            $tools = NativeTools::discover();
+        } catch (CodecUnavailable) {
+            self::markTestSkipped('Ghostscript and prlimit required.');
+        }
+        $request = $this->request($case);
+        $installed = $this->installedNative($tools);
+        $minimum = ($case['filter'] === 'JPXDecode' ? new JpxHeader() : new Jbig2Header())->read($request)->minimumGhostscriptRevision;
+        $native = in_array($case['filter'], $installed['filters'], true) && $installed['revision'] >= $minimum;
+        $automatic = (new AutomaticDecoder(new GhostscriptDecoder($tools), new PhpDecoder()))->decode($request);
+        self::assertSame($native ? 'ghostscript' : 'php', $automatic->backend);
+        self::assertEquals((new PhpDecoder())->decode($request)->components, $automatic->components);
+        if (!$native) {
+            // Only a missing capability, reported before any image byte is read, selects PHP.
+            $this->expectException(CodecUnavailable::class);
+            $this->expectExceptionMessage(self::MISSING_NATIVE_CAPABILITY);
+            (new GhostscriptDecoder($tools))->decode($request);
+        }
     }
 
     public function testNativeJbig2ChecksDependencyDepthAcrossGlobalsBeforeExecution(): void
@@ -315,6 +352,22 @@ final class ImageProfileTest extends TestCase
         $before = substr($extended, 0, $offset - 4);
         $after = substr($extended, $offset + 36);
         return [$extended, $before . "\xff\xee\x00\x0e" . substr($extended, $offset, 12) . $after, $before . $after];
+    }
+
+    /**
+     * Revision and PostScript filters of the installed Ghostscript. The filters are enumerated, not probed through
+     * the decoder's resourcestatus guard, so a faulty guard cannot also choose what these tests expect.
+     *
+     * @return array{revision: int, filters: list<string>}
+     */
+    private function installedNative(NativeTools $tools): array
+    {
+        $program = 'revision = (*) { = } 128 string /Filter resourceforall quit';
+        $lines = explode("\n", trim((new NativeProcess($tools))->run($program, '', new CodecRequest('DCTDecode', '', 1024, 1024, 8), 65536)));
+        $revision = array_shift($lines);
+        self::assertMatchesRegularExpression('/^[0-9]+$/', $revision);
+        self::assertContains('DCTDecode', $lines, 'The enumeration must list the standard PostScript filters.');
+        return ['revision' => (int) $revision, 'filters' => $lines];
     }
 
     private function request(array $case): CodecRequest
