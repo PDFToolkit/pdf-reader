@@ -16,6 +16,8 @@ composer require "pdftoolkit/pdf-codecs:^0.1"
 
 If it is missing, `CodecUnavailable` contains this command. Malformed data and exceeded limits never trigger a retry through another engine. The PHP library can itself report an unsupported feature; installing it does not promise recovery of arbitrary damaged files.
 
+Ghostscript 10.06.0 removed the PostScript `JPXDecode` and `JBIG2Decode` filters that the native adapter drives ([upstream change](https://github.com/ArtifexSoftware/ghostpdl/commit/e5998b8c77615dd020c7fa196e0701972400038f)). Its own PDF interpreter keeps those decoders, and the release notes do not mention the removal. With such a release, for example the one Ubuntu 26.04 installs, Ghostscript still decodes JPEG, while every JPEG 2000 and JBIG2 image uses the PHP package. Without that package, these images raise `CodecUnavailable` with the command above, whereas earlier releases decode the supported profiles natively. The adapter checks the filter before reading any image byte: its absence is never reported as damaged data, and the qualification fixtures decode to identical planes through either engine.
+
 Applications can choose a backend explicitly:
 
 ```php
@@ -65,7 +67,7 @@ IDCT rounding and chroma upsampling can differ between engines. The PHP implemen
 
 ### JPX / JPEG 2000
 
-The native adapter accepts only qualified original planes: one, three or four unsigned components with equal 1-, 2-, 4-, 8- or 16-bit precision, unit separation, zero origin and a supported codestream profile. A simple Gray/RGB/CMYK colour declaration is retained. Palettes, channel mapping, alpha, ICC or alternative colour specifications, layer/opacity metadata, other precisions, signed samples and distinct grids select PHP before any native process starts. JPX file brands, reader requirements, fragments and composition containers also select PHP before requiring a contiguous codestream. Tile and box limits apply during inspection.
+The native adapter accepts only qualified original planes: one, three or four unsigned components with equal 1-, 2-, 4-, 8- or 16-bit precision, unit separation, zero origin and a supported codestream profile. A simple Gray/RGB/CMYK colour declaration is retained. Palettes, channel mapping, alpha, ICC or alternative colour specifications, layer/opacity metadata, other precisions, signed samples and distinct grids select PHP before any native process starts. JPX file brands, reader requirements, fragments and composition containers also select PHP before requiring a contiguous codestream. Tile and box limits apply during inspection. Ghostscript 10.06.0 and later have no native JPX filter: there, automatic selection uses PHP for every JPX image.
 
 The PHP result preserves the codec library's precision, planes and colour/channel metadata. It does not narrow 12-, 24- or higher-bit samples to eight bits. Unsupported JPEG 2000 extensions remain explicit failures, rather than a rendered approximation. The [codec package](https://github.com/PDFToolkit/pdf-codecs) documents its implemented codestream and metadata mechanisms.
 
@@ -73,7 +75,7 @@ The PHP result preserves the codec library's precision, planes and colour/channe
 
 Samples follow the PDF convention: zero is black, one is white. `JBIG2Globals` is resolved, authenticated/decrypted and decoded through the same document pipeline before the image request. Shared globals use the cache; recursion and cumulative byte budgets cover the complete chain. The native adapter validates embedded segment boundaries and references, including the shared globals/page dependency depth against `maximumDepth`, then submits page-zero global segments followed by page segments to the native filter. It does not pass the PDF dictionary as executable code.
 
-Embedded streams without an end-of-page segment require Ghostscript 10.03.0 or later. Earlier public filters can fail to complete a page when EOF arrives separately from the last input bytes ([upstream 10.02.1](https://github.com/ArtifexSoftware/ghostpdl/blob/ghostpdl-10.02.1/base/sjbig2.c), [corrected 10.03.0](https://github.com/ArtifexSoftware/ghostpdl/blob/ghostpdl-10.03.0/base/sjbig2.c)). A fixed revision guard runs before the input is read: automatic selection uses PHP on affected versions, while an explicit native request raises `CodecUnavailable`. No terminal records are injected and the encoded source remains unchanged.
+Embedded streams without an end-of-page segment require Ghostscript 10.03.0 or later. Earlier public filters can fail to complete a page when EOF arrives separately from the last input bytes ([upstream 10.02.1](https://github.com/ArtifexSoftware/ghostpdl/blob/ghostpdl-10.02.1/base/sjbig2.c), [corrected 10.03.0](https://github.com/ArtifexSoftware/ghostpdl/blob/ghostpdl-10.03.0/base/sjbig2.c)). A fixed revision guard runs before the input is read: automatic selection uses PHP on affected versions, while an explicit native request raises `CodecUnavailable`. No terminal records are injected and the encoded source remains unchanged. Ghostscript 10.06.0 and later have no native JBIG2 filter: there, automatic selection uses PHP for every JBIG2 image, and an explicit native request raises `CodecUnavailable`.
 
 Known incompatible native mechanisms are detected before execution: intermediate text/halftone/generic/refinement regions; retained bitmap contexts; Huffman refinement dictionaries/text; the extended 12-adaptive-template flag; halftone `HDEFPIXEL=1`; extension segments; unknown segment lengths and striped/unknown-height pages. These use PHP. This conservative selection avoids the confirmed missing or incorrect behaviours in libjbig2dec 0.20. It is not a claim that the native library implements those mechanisms. Non-normalized page associations also use PHP; decoding is not exhaustive PDF conformance validation.
 
@@ -87,7 +89,7 @@ Defaults include 16,777,216 pixels, 65,536 per dimension, 16 components, 100,000
 
 | Failure | Result |
 | --- | --- |
-| Missing tools/package or unsupported sample-preserving profile | `CodecUnavailable`, a subtype of `UnsupportedPdfFeature`. Only this condition selects the next backend. |
+| Missing tools, filter or package, or unsupported sample-preserving profile | `CodecUnavailable`, a subtype of `UnsupportedPdfFeature`. Only this condition selects the next backend. |
 | Malformed data or native warning/repair | `ParseException`; no fallback. |
 | Output, geometry, memory, work or process limit | `CodecLimit`, a subtype of `ParseException`; no fallback. |
 

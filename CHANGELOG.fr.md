@@ -4,6 +4,8 @@
 
 ## Non publié
 
+- Documenter que Ghostscript 10.06.0 et les versions suivantes n’exposent plus de filtre PostScript `JPXDecode` ni `JBIG2Decode` : l’amont a retiré leur interface PostScript sans le mentionner dans ses notes de version. L’adaptateur natif signale déjà l’absence du filtre avant de lire l’image ; la sélection automatique décode donc toute image JPEG 2000 et JBIG2 avec le moteur PHP facultatif ; les fixtures de qualification donnent des plans identiques avec l’un ou l’autre moteur. Sans `pdftoolkit/pdf-codecs`, ces images lèvent `CodecUnavailable` avec sa commande d’installation. Le JPEG passe toujours par Ghostscript. Le code et les limites de la bibliothèque sont inchangés.
+
 ## 0.8.2 - 2026-12-12
 
 - Accepter, lors de l’inspection d’une image pour le moteur natif, les segments JPEG Adobe APP14 qui portent des octets d’application après leurs douze octets définis. Ces images, écrites par des éditeurs d’images pour les fichiers progressifs, étaient rejetées comme malformées dès que Ghostscript était disponible, sans repli PHP. La transformation reste lue à sa position définie ; un segment trop court pour la contenir reste malformé.
